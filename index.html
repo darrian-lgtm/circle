@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Jazz Forum Arts — Circle of Life</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'Norwester';src:url('https://cdn.jsdelivr.net/gh/jamiewilson/predawn@master/fonts/norwester.otf') format('opentype');font-weight:normal;font-style:normal}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+body{background:#F7F7F5;color:#1a1a1a;font-family:'Montserrat',system-ui,sans-serif;font-weight:400;line-height:1.6;overflow-x:hidden}
+.app{display:flex;flex-direction:column;min-height:100vh}
+
+/* ═══ Top Bar ═══ */
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 28px;background:#fff;border-bottom:1px solid #E4E4E2;position:sticky;top:0;z-index:100}
+.top-left{display:flex;align-items:center;gap:14px}
+.title-group h1{font-family:'Norwester',Impact,sans-serif;text-transform:uppercase;letter-spacing:1.5px;font-size:17px;color:#1a1a1a;line-height:1.15}
+.title-group .subtitle{font-size:10.5px;font-weight:500;color:#999;text-transform:uppercase;letter-spacing:2.5px}
+.top-right{display:flex;align-items:center;gap:16px}
+.legend{display:flex;gap:8px;align-items:center}
+.legend-item{display:inline-flex;gap:5px;align-items:center;font-size:10.5px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px}
+.legend-dot{width:8px;height:8px}
+.legend-dot.hub{background:#008DB9;border-radius:50%}
+.legend-dot.free{background:#0EA672}
+.legend-dot.paid{background:#D4740E}
+.view-toggle{display:flex;background:#F0F0EE;border:1px solid #ddd;overflow:hidden}
+.view-btn{background:transparent;border:none;font-family:'Montserrat',sans-serif;font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;padding:9px 20px;cursor:pointer;color:#aaa;transition:all .2s}
+.view-btn.active{background:#008DB9;color:#fff}
+.view-btn:hover:not(.active){color:#555;background:#e8e8e6}
+
+/* ═══ Main ═══ */
+.main-area{flex:1;display:flex;position:relative;overflow:hidden}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;min-height:0;position:relative;background:#F7F7F5}
+#stage::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,#d8d8d6 .5px,transparent .5px);background-size:28px 28px;opacity:.25;pointer-events:none}
+
+/* Circle container uses a FIXED aspect ratio box */
+.circle-wrap{position:relative;z-index:1;width:min(80vmin,760px);height:min(80vmin,760px)}
+.circle-wrap svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* ═══ Hub ═══ */
+#hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20%;height:20%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#00B4D8 0%,#008DB9 50%,#006A8E 100%);border:none;box-shadow:0 8px 32px rgba(0,141,185,.22),0 2px 8px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;padding:12px;cursor:pointer;z-index:5;transition:transform .25s,box-shadow .25s}
+#hub:hover{transform:translate(-50%,-50%) scale(1.04);box-shadow:0 12px 40px rgba(0,141,185,.32)}
+#hub h2{font-family:'Norwester',Impact,sans-serif;font-size:clamp(13px,2vmin,20px);line-height:1.1;text-transform:uppercase;letter-spacing:1.5px}
+#hub .hub-sub{display:block;margin-top:4px;font-family:'Montserrat',sans-serif;font-size:clamp(7px,.85vmin,10px);font-weight:500;opacity:.9;letter-spacing:.5px;text-transform:uppercase}
+
+/* ═══ Nodes ═══
+   Overlap-proof system:
+   - Small ring (R=280 in SVG 1000-unit space = 28% of container)
+   - Nodes placed ON the ring edge
+   - transform pushes label text OUTWARD from center
+   - Left-side nodes: text right-aligned, extends leftward
+   - Right-side nodes: text left-aligned, extends rightward
+   - Top node: centered, extends upward
+   - Bottom node: centered, extends downward
+*/
+.node{
+  position:absolute;
+  display:inline-flex;align-items:center;gap:7px;
+  background:#fff;border:1.5px solid #E0E0DE;
+  padding:7px 12px;
+  box-shadow:0 2px 10px rgba(0,0,0,.05);
+  font-size:clamp(9px,.85vmin,11.5px);font-weight:600;
+  text-transform:uppercase;letter-spacing:.5px;
+  color:#2D2D2D;cursor:pointer;z-index:4;
+  white-space:nowrap;transition:all .2s;
+}
+.node:hover,.node.active{border-color:#008DB9;box-shadow:0 4px 18px rgba(0,141,185,.14)}
+.node.active{background:#F0FAFE}
+.node .dot{width:7px;height:7px;flex-shrink:0}
+.node .dot.free{background:#0EA672}
+.node .dot.paid{background:#D4740E}
+
+/* Pipeline number badge — only visible in strategy view */
+.node .pn{display:none;align-items:center;justify-content:center;width:17px;height:17px;font-size:9px;font-weight:700;color:#fff;flex-shrink:0}
+body.strategy .node .pn{display:flex}
+
+/* Flow arcs */
+@keyframes flowPulse{0%{stroke-dashoffset:20}100%{stroke-dashoffset:0}}
+.flow-arc{fill:none;stroke-width:2.5;stroke-dasharray:6,14;opacity:0;transition:opacity .4s;animation:flowPulse 1.2s linear infinite}
+body.strategy .flow-arc{opacity:.65}
+.flow-arc.student{stroke:#008DB9}
+.flow-arc.adult{stroke:#D4740E}
+.static-arc{fill:none;stroke:#ccc;stroke-width:1;stroke-dasharray:4,7}
+body.strategy .static-arc{opacity:.15}
+.connector{transition:all .3s}
+
+/* ═══ Side Panel ═══ */
+#side-panel{width:0;overflow:hidden;transition:width .3s cubic-bezier(.4,0,.2,1);background:#fff;border-left:1px solid #E4E4E2;flex-shrink:0}
+#side-panel.open{width:min(440px,42vw)}
+.panel-inner{width:min(440px,42vw);height:100%;overflow-y:auto}
+.panel-header{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 28px 18px;border-bottom:1px solid #ECECEA;position:sticky;top:0;background:#fff;z-index:2}
+.panel-header-text h3{font-family:'Norwester',Impact,sans-serif;font-size:19px;text-transform:uppercase;letter-spacing:1.5px;color:#1a1a1a}
+.panel-type{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+.panel-type.free{color:#0EA672}.panel-type.paid{color:#D4740E}.panel-type.center{color:#008DB9}
+.panel-type .type-dot{width:7px;height:7px;background:currentColor}
+.close-btn{background:#F5F5F3;border:1px solid #E0E0DE;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#999;cursor:pointer;transition:all .15s;flex-shrink:0;margin-top:2px}
+.close-btn:hover{background:#eee;color:#333}
+.panel-body{padding:20px 28px 32px}
+.stage-badge{display:inline-flex;align-items:center;gap:8px;background:#F0FAFE;border:1px solid #C8E8F2;padding:8px 14px;margin-bottom:20px;font-size:11px;font-weight:700;color:#008DB9;text-transform:uppercase;letter-spacing:1px}
+.stage-badge .arrow{opacity:.4;font-size:13px}
+.panel-section{margin-bottom:22px}
+.panel-section h4{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:#008DB9;margin-bottom:8px}
+.panel-section p{font-size:14px;line-height:1.7;color:#444}
+.narrative{background:#FAFAF8;border-left:3px solid #008DB9;padding:16px 18px;font-size:14.5px;line-height:1.75;color:#555;font-family:'Playfair Display',Georgia,serif;font-style:italic}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{display:inline-block;padding:5px 12px;background:#F5F5F3;border:1px solid #E0E0DE;font-size:10px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:.5px}
+.transition-card{background:#FAFAF8;border:1px solid #E8E8E6;padding:16px 18px;margin-top:12px;transition:border-color .2s}
+.transition-card:hover{border-color:#008DB9}
+.transition-card h5{font-size:11px;font-weight:700;color:#008DB9;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.transition-card h5::before{content:'\2192';font-size:14px;color:#008DB9;opacity:.5}
+.transition-card .question{color:#1a1a1a;font-weight:600;font-style:italic;margin-top:8px;font-size:13px;line-height:1.5;font-family:'Playfair Display',Georgia,serif}
+.transition-card .action{margin-top:8px;font-size:13px;line-height:1.6;color:#666}
+
+@media(max-width:900px){
+  .main-area{flex-direction:column}
+  #side-panel.open{width:100%;height:50vh;border-left:none;border-top:1px solid #E4E4E2}
+  .panel-inner{width:100%}
+  .top-bar{flex-wrap:wrap;gap:8px;padding:10px 16px}
+  .legend{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top-bar">
+    <div class="top-left"><div class="title-group"><h1>Jazz Forum Arts</h1><span class="subtitle">Circle of Life</span></div></div>
+    <div class="top-right">
+      <div class="legend">
+        <span class="legend-item"><span class="legend-dot hub"></span>Club</span>
+        <span class="legend-item"><span class="legend-dot free"></span>Free</span>
+        <span class="legend-item"><span class="legend-dot paid"></span>Paid</span>
+      </div>
+      <div class="view-toggle">
+        <button class="view-btn active" data-view="story">Story</button>
+        <button class="view-btn" data-view="strategy">Strategy</button>
+      </div>
+    </div>
+  </header>
+  <div class="main-area">
+    <div id="stage">
+      <div class="circle-wrap" id="circle">
+        <svg viewBox="0 0 1000 1000" id="svg-layer">
+          <defs>
+            <linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#008DB9" stop-opacity=".08"/><stop offset="50%" stop-color="#bbb" stop-opacity=".12"/><stop offset="100%" stop-color="#008DB9" stop-opacity=".08"/></linearGradient>
+            <marker id="ag" markerWidth="7" markerHeight="5" refX="6" refY="2.5" orient="auto"><polygon points="0,0 7,2.5 0,5" fill="#bbb"/></marker>
+            <marker id="ab" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0,0 8,3 0,6" fill="#008DB9"/></marker>
+            <marker id="ao" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0,0 8,3 0,6" fill="#D4740E"/></marker>
+          </defs>
+          <circle cx="500" cy="500" r="280" fill="none" stroke="url(#rg)" stroke-width="1.5"/>
+          <g id="connectors"></g>
+          <g id="arcs-static"></g>
+          <g id="arcs-flow"></g>
+        </svg>
+        <button id="hub"><span><h2>Jazz Forum<br/>Club</h2><span class="hub-sub">250+ sets / year</span></span></button>
+      </div>
+    </div>
+    <aside id="side-panel"><div class="panel-inner">
+      <div class="panel-header"><div class="panel-header-text"><h3 id="panel-title"></h3><div id="panel-type-badge" class="panel-type"></div></div><button class="close-btn" id="close-panel">&times;</button></div>
+      <div class="panel-body" id="panel-body"></div>
+    </div></aside>
+  </div>
+</div>
+<script>
+const P=[
+  {id:'hub',title:'Jazz Forum Club',short:'Jazz Forum Club',type:'center',angle:0,order:0,pipeline:null,pn:0,stage:'The Hub',stageLabel:'Everything converges here',
+   story:{what:"An intimate 90-seat jazz room in Tarrytown where local fans hear national and rising artists up close. Over 250 sets a year.",narrative:"The Club is where every journey through Jazz Forum Arts converges. A student who first heard jazz in their school auditorium may one day open for a headliner on this stage. A family who danced at Jitterbugs becomes a regular Saturday night presence. A donor who discovered JFA at a summer concert finds their name on the wall. The Club is the heartbeat — everything flows to it and from it."},
+   strategy:{what:"The anchor venue — all programs either feed audience into the Club or are powered by the artistic community it sustains.",lifecycle:"Converts first-time attendees from Summer Concerts, In-School visits, Jitterbugs families, and Adult Listening Sessions into regular patrons, members, and donors.",connects:"Students open shows, jam discoveries graduate onto the stage, and the venue fuels all education and festival work.",transitions:[]},
+   impact:['Membership Growth','Artist Ecosystem','First-Timer \u2192 Regular','Revenue Engine']},
+
+  {id:'summer',title:'Summer Concerts',short:'Summer Concerts',type:'free',angle:-144,order:1,pipeline:'adult',pn:1,stage:'Wide Funnel',stageLabel:'Mass Awareness',
+   story:{what:"Large free outdoor concerts in Matthiessen Park showcasing artists to broad audiences.",narrative:"This is the widest door. Thousands of people who may never have heard of Jazz Forum Arts experience world-class music for free, outdoors, with their families. The goal: get them to the Club within 60 days."},
+   strategy:{what:"Large-scale audience capture funnel. On-site email capture routes families to programs, adults to Club, sponsors to partnerships.",lifecycle:"Concert \u2192 email capture \u2192 segmented follow-up (families \u2192 Jitterbugs/School; adults \u2192 Club offer; engaged \u2192 Listening Sessions).",connects:"Wide funnel followed by targeted offers. 60-day Club conversion window. Sponsor lead generation.",transitions:[{to:'hub',question:"How does a Summer Concert attendee become a Club visitor within 60 days?",action:"Email sequence: Week 1 thank you + upcoming show. Week 3 featured artist spotlight. Week 6 last-chance offer."},{to:'jitterbugs',question:"How do families at Summer Concerts discover Jitterbugs?",action:"Kids activity area staffed by Jitterbugs instructor. Sign-up sheet on-site. Follow-up within 5 days."},{to:'school',question:"How do Summer Concerts connect to In-School program?",action:"Teacher/admin networking at VIP area. Info packet for educators. Follow-up from program coordinator."}]},
+   impact:['Emails Captured','Sponsor Leads','60-Day Conversion']},
+
+  {id:'school',title:'In-School Concerts',short:'In-School Concerts',type:'free',angle:-108,order:2,pipeline:'student',pn:1,stage:'First Touch',stageLabel:'Awareness \u2192 Spark',
+   story:{what:"Jazz comes to the students \u2014 in their schools, on their terms. No cost, no barrier. Just curiosity.",narrative:"This is where the relationship begins. Students encounter jazz in a familiar environment. Many have never heard it live. Every visit ends with a Club invite and a first-visit offer for the whole family."},
+   strategy:{what:"Widest entry point in the student pipeline. K\u201312 concerts across Westchester bringing jazz into classrooms and auditoriums.",lifecycle:"First touch for families and educators. Guidance to Jitterbugs (younger), Student Ensemble and Sunday Jam (older). Every visit ends with a Club invite.",connects:"Creates future Jitterbugs families, future ensemble students, and first-time concert attendees. Teacher partnerships extend reach.",transitions:[{to:'jitterbugs',question:"How does a family from an In-School concert find out about Jitterbugs?",action:"Flyer in backpack + follow-up email within 7 days with Jitterbugs class schedule."},{to:'ms',question:"How does an older student move from audience to participant?",action:"Ensemble info card handed directly to engaged students + teacher follow-up."}]},
+   impact:['Audience Building','Teacher Partnerships','First Visit Offers']},
+
+  {id:'jitterbugs',title:'Jitterbugs',short:'Jitterbugs',type:'paid',angle:-72,order:3,pipeline:'student',pn:2,stage:'Early Engagement',stageLabel:'Spark \u2192 Attachment',
+   story:{what:"Play-based music classes for children 18 months to 4 years \u2014 and their families. Joy, rhythm, and belonging.",narrative:"Now they choose to come. Parents are just as important as the kids. This is the first emotional connection to the JFA space. Families return week after week, and the Club becomes a familiar place."},
+   strategy:{what:"Family-based entry point. Repeat sessions build attachment to JFA space and staff. Parents discover family-friendly Club sets.",lifecycle:"Repeat enrollment \u2192 families become regular patrons \u2192 kids progress to Student Ensemble Middle School when age-appropriate.",connects:"Families become patrons; kids connect classroom rhythm to the live stage. Parents become donors and ambassadors.",transitions:[{to:'ms',question:"How does a Jitterbugs family get invited to Ensemble when the child is old enough?",action:"Age-triggered outreach at enrollment. Personal invite from Jitterbugs instructor when child hits middle school."},{to:'hub',question:"How do Jitterbugs parents become regular Club patrons?",action:"'Parents Night' paired tickets offered each semester. Family-friendly matinee sets."}]},
+   impact:['Family Engagement','Retention','Club Visit Rate']},
+
+  {id:'ms',title:'Student Ensemble Middle School',short:'Ensemble \u00b7 MS',type:'paid',angle:-36,order:4,pipeline:'student',pn:3,stage:'Skill Building',stageLabel:'Attachment \u2192 Identity',
+   story:{what:"Entry-level combo focusing on time feel, blues, ensemble skills, and first solos.",narrative:"Now the student says: \u2018I\u2019m a musician.\u2019 Structured learning with professional artists. A peer community forms. They begin to see a path forward."},
+   strategy:{what:"Structured weekly combo for middle school students. Placement \u2192 classes \u2192 concerts \u2192 Sunday Jam \u2192 High School progression.",lifecycle:"Concerts draw peers and families to the Club. Students sit in before select shows. Identity formation as musicians.",connects:"Feeds High School pipeline directly. Concerts create new Club audience. Families deepen engagement through student performances.",transitions:[{to:'hs',question:"How does a Middle School student know when they\u2019re ready for High School Ensemble?",action:"Instructor assessment + invitation. Clear skill benchmarks communicated to families each semester."},{to:'jam',question:"How do Middle School students get introduced to Sunday Jam?",action:"Monthly \u2018MS Jam Day\u2019 where students attend and sit in on 1\u20132 tunes with Lab Band support."}]},
+   impact:['Skill Development','Jam Participation','Progression to HS']},
+
+  {id:'hs',title:'Student Ensemble High School',short:'Ensemble \u00b7 HS',type:'paid',angle:0,order:5,pipeline:'student',pn:4,stage:'Artistic Development',stageLabel:'Identity \u2192 Aspiration',
+   story:{what:"Advanced combo: transcription, arranging, bandleading, and audition prep.",narrative:"Now we\u2019re getting serious. Closer proximity to the professional world. These students open for main acts and seed the next generation of artists on our stage."},
+   strategy:{what:"Pre-professional development. Mentorship, targeted practice, side-stage cameos, pathway to paid opportunities.",lifecycle:"Opens for main acts as appropriate. Seeds future headliners. Creates alumni mentors who return to teach.",connects:"Direct bridge to professional stage. Alumni become future booking targets, educators, and institutional ambassadors.",transitions:[{to:'lab',question:"How do HS students move into Lab Band?",action:"Top Ensemble HS students invited to Lab Band after instructor assessment. Monthly Wednesday sessions with working pros."},{to:'hub',question:"How does an HS graduate become a booked artist?",action:"Alumni showcase slot annually. Booking consideration pipeline for graduates with active projects."}]},
+   impact:['Audition Prep','Opener Slots','Alumni Mentors']},
+
+  {id:'lab',title:'Lab Band',short:'Lab Band',type:'paid',angle:36,order:6,pipeline:'student',pn:5,stage:'Mentorship',stageLabel:'Aspiration \u2192 Mastery',
+   story:{what:"Monthly mentorship sessions where students sit next to professional musicians and play alongside them.",narrative:"This is how the greats learned \u2014 Clark Terry mentoring Miles Davis, Ellis Marsalis guiding a generation in New Orleans. One Wednesday a month, students don\u2019t just watch the pros \u2014 they sit beside them, share a chart, and play. Ten sessions a year that can change a young musician\u2019s entire trajectory."},
+   strategy:{what:"Monthly mentorship program (1st Wednesday, 10 sessions/year). Students sit alongside professional musicians, absorbing technique, phrasing, and stage presence in real time.",lifecycle:"Ensemble HS graduates \u2192 Lab Band placement \u2192 mentorship with working pros \u2192 confidence and network building \u2192 Jam Session participation \u2192 opening act consideration.",connects:"Bridge between structured education and professional ecosystem. Students build relationships with working musicians who become references, collaborators, and advocates.",transitions:[{to:'jam',question:"How does a Lab Band student transition to the Sunday Jam?",action:"After 3 Lab Band sessions, students are invited to sit in at Sunday Jam. Lab Band mentors attend early Jams to provide support."},{to:'hub',question:"How does Lab Band create future booked artists?",action:"Lab Band mentors identify standout students for opening act consideration. Annual Lab Band showcase at the Club."}]},
+   impact:['Mentorship Hours','Pro Connections','Jam Readiness']},
+
+  {id:'jam',title:'Jam Sessions',short:'Jam Sessions',type:'free',angle:72,order:7,pipeline:'student',pn:6,stage:'Lifelong Engagement',stageLabel:'Mastery \u2192 Belonging',
+   story:{what:"Open Sunday jam welcoming students, college players, amateurs, and professionals.",narrative:"Students, amateurs, professionals, and audience all mix. Low barrier, high connection. This is the heartbeat of the culture \u2014 and the forever loop that keeps people in the JFA ecosystem."},
+   strategy:{what:"Weekly open Sunday jam. Bridge between education pipeline and professional bookings. Talent discovery engine.",lifecycle:"Weekly repetition builds skill and belonging. Routes to Ensembles and lessons. Bridges into opening slots and festival stages.",connects:"Discovery engine for future booked artists. Community retention mechanism. Where students become peers become artists.",transitions:[{to:'hub',question:"How does a Jam regular become a booked Club artist?",action:"Quarterly talent review. Best Jam performers invited to submit for opening act consideration."},{to:'ms',question:"How does the Jam feed back into education?",action:"Jam mentors recruited as Ensemble guest clinicians. Jam regulars encouraged to mentor MS students."}]},
+   impact:['Mentorship Loop','Talent Discovery','Bridge to Bookings']},
+
+  {id:'art',title:'Art Exhibits & Openings',short:'Art Exhibits',type:'free',angle:108,order:8,pipeline:'adult',pn:2,stage:'Community Entry',stageLabel:'Soft Landing',
+   story:{what:"Rotating visual art exhibits inside the Club with free opening receptions.",narrative:"Another door into the Jazz Forum \u2014 one that doesn\u2019t require buying a ticket or knowing anything about jazz. Walk in, see art, meet people, discover what happens here."},
+   strategy:{what:"Low-barrier community touchpoint. Free receptions bring new visitors into the Club space for the first time.",lifecycle:"Opening \u2192 first visit to Club space \u2192 conversation with staff \u2192 awareness of upcoming shows \u2192 return as ticket buyer.",connects:"Soft landing for people who might not self-select into a jazz show. Creates organic staff-to-community connections.",transitions:[{to:'hub',question:"How does an art opening visitor become a ticket buyer?",action:"Show schedule card at every opening. \u2018First Show\u2019 discount for opening attendees. Email capture at door."},{to:'adult',question:"How does an art visitor discover Listening Sessions?",action:"Listening Session flyer at every opening. Staff mentions during conversations."}]},
+   impact:['Community Connection','Artist Partnerships','Soft Landing']},
+
+  {id:'thursdays',title:'Thursday Nights',short:'Thursday Nights',type:'free',angle:144,order:9,pipeline:'adult',pn:3,stage:'Social Entry',stageLabel:'Connection \u2192 Belonging',
+   story:{what:"One Thursday a quarter, the Club opens its doors for the community to come in, have a drink, and enjoy the classic sounds of Mark\u2019s 3,000+ vinyl record collection. Rotating formats include Movie Nights with classic films and post-screening discussions, and Community Forum Nights featuring talks and arts presentations.",narrative:"This is the living room of the Jazz Forum. No ticket required, no stage to watch \u2014 just a room full of music, conversation, and community. Someone who\u2019s never been to a jazz show walks in for Vinyl Night and realizes this place feels like home. They come back for a movie, then a talk, then a Saturday set. The records are the invitation. The community is the reason they stay."},
+   strategy:{what:"Quarterly free community event with three rotating formats: Vinyl Nights (curated listening from 3,000+ record collection), Movie Nights (classic films + facilitated discussion), and Community Forum Nights (talks and arts presentations). Low-barrier social entry point that builds Club familiarity.",lifecycle:"First visit \u2192 email capture \u2192 return for next Thursday format \u2192 discover weekend shows \u2192 become regular patron.",connects:"Bridges Art Exhibits and Listening Sessions in the adult pipeline. Vinyl Nights create natural crossover to Listening Sessions. Movie/Forum nights attract arts-curious adults who aren\u2019t yet jazz fans. All formats build staff-to-community relationships and F&B revenue.",transitions:[{to:'adult',question:"How does a Thursday Night visitor discover Listening Sessions?",action:"Staff introduces Listening Sessions during Thursday events. \u2018Next step\u2019 card: \u2018Loved the vinyl? Go deeper with our Listening Sessions.\u2019"},{to:'hub',question:"How does a Thursday visitor become a weekend ticket buyer?",action:"Upcoming show flyer at every Thursday event. \u2018First Show\u2019 discount for Thursday attendees. Follow-up email within 5 days with a personalized show recommendation."}]},
+   impact:['Community Retention','F&B Revenue','New Visitor Conversion','Email Capture']},
+
+  {id:'adult',title:'Adult Listening Sessions',short:'Listening Sessions',type:'free',angle:180,order:10,pipeline:'adult',pn:4,stage:'Adult Deepening',stageLabel:'Curiosity \u2192 Patronage \u2192 Giving',
+   story:{what:"Intimate, free listening workshops for a select group \u2014 exploring form, feel, and what to listen for, paired with curated Club recommendations.",narrative:"For the curious adult who wants to go deeper. Each session unlocks a new way to hear music and connects to a live set at the Club where they can experience it firsthand. The intimacy is intentional \u2014 this is where relationships with future donors are built."},
+   strategy:{what:"Donor cultivation pipeline. Free admission for a select group connects curious adults with JFA staff in an intimate, high-touch setting.",lifecycle:"Invitation \u2192 session \u2192 curated listening lists \u2192 paired Club recommendation \u2192 repeat attendance \u2192 relationship deepening \u2192 giving.",connects:"Listening Sessions cultivate future donors and give current donors a place to connect with staff. The free, invite-only format creates exclusivity and personal connection.",transitions:[{to:'hub',question:"How does a Listening Session attendee convert to a regular Club patron?",action:"Every session ends with a specific show recommendation + discounted ticket link. Follow-up email 48 hrs later."},{to:'donor',question:"How does a Listening Session regular become a donor?",action:"After 3rd session, personal invitation to a donor appreciation event. Staff relationship is already established."}]},
+   impact:['Donor Cultivation','Paired Visit Rate','Relationship Depth']}
+];
+
+const CX=500,CY=500,R=280;
+const polar=(deg,r)=>{const rad=deg*Math.PI/180;return{x:CX+r*Math.cos(rad),y:CY+r*Math.sin(rad)}};
+const $=id=>document.getElementById(id);
+const circle=$('circle'),connG=$('connectors'),arcSG=$('arcs-static'),arcFG=$('arcs-flow');
+const panel=$('side-panel'),pTitle=$('panel-title'),pType=$('panel-type-badge'),pBody=$('panel-body');
+let view='story',activeId=null;
+
+/* ═══ Node placement: each node has a FIXED pixel offset direction
+   so text always extends AWAY from the circle center.
+   We manually define anchor + offset for each of the 8 positions. ═══ */
+const placements={
+  // angle: [cssTransform, flexDirection]
+  // 10 nodes at 36° intervals
+  '-144':['translate(-100%,-100%)','row-reverse'],     // top-left
+  '-108':['translate(-50%,-100%)','row'],               // top (slightly left)
+  '-72': ['translate(0,-100%)','row'],                  // top-right
+  '-36': ['translate(0,-50%)','row'],                   // right-upper
+  '0':   ['translate(0,-50%)','row'],                   // right
+  '36':  ['translate(0,-50%)','row'],                   // right-lower
+  '72':  ['translate(0,0)','row'],                      // bottom-right
+  '108': ['translate(-50%,0)','row'],                   // bottom
+  '144': ['translate(-100%,0)','row-reverse'],          // bottom-left
+  '180': ['translate(-100%,-50%)','row-reverse']        // left
+};
+
+function mkArc(a1,a2,r,attrs){
+  let a=a2;if(a<=a1)a+=360;
+  const g=6,p1=polar(a1+g,r),p2=polar(a-g,r),lg=(a-a1-g*2)>180?1:0;
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d',`M ${p1.x} ${p1.y} A ${r} ${r} 0 ${lg} 1 ${p2.x} ${p2.y}`);
+  p.setAttribute('fill','none');
+  for(const[k,v]of Object.entries(attrs))p.setAttribute(k,v);
+  return p;
+}
+
+function draw(){
+  const outer=P.filter(p=>p.order>0).sort((a,b)=>a.order-b.order);
+  // Static ring arcs
+  for(let i=0;i<outer.length;i++){
+    const n=outer[(i+1)%outer.length];
+    arcSG.appendChild(mkArc(outer[i].angle,n.angle,R,{'class':'static-arc','marker-end':'url(#ag)'}));
+  }
+  // Student flow arcs
+  ['school','jitterbugs','ms','hs','lab','jam'].reduce((prev,id)=>{
+    const p=P.find(x=>x.id===id);
+    if(prev)arcFG.appendChild(mkArc(prev.angle,p.angle,R+16,{'class':'flow-arc student','marker-end':'url(#ab)'}));
+    return p;
+  },null);
+  // Adult flow arcs
+  ['summer','art','thursdays','adult'].reduce((prev,id)=>{
+    const p=P.find(x=>x.id===id);
+    if(prev)arcFG.appendChild(mkArc(prev.angle,p.angle,R+16,{'class':'flow-arc adult','marker-end':'url(#ao)'}));
+    return p;
+  },null);
+
+  // Connectors & nodes
+  P.filter(p=>p.id!=='hub').forEach(p=>{
+    const pos=polar(p.angle,R);
+    // Connector line
+    const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',pos.x);ln.setAttribute('y1',pos.y);
+    ln.setAttribute('x2',CX);ln.setAttribute('y2',CY);
+    ln.setAttribute('class','connector');
+    ln.setAttribute('stroke',p.type==='free'?'rgba(14,166,114,.12)':'rgba(212,116,14,.12)');
+    ln.setAttribute('stroke-width','1');ln.setAttribute('stroke-dasharray','2,8');
+    ln.dataset.id=p.id;ln.dataset.type=p.type;
+    connG.appendChild(ln);
+
+    // Node button
+    const pl=placements[String(p.angle)];
+    const el=document.createElement('button');
+    el.className='node';el.dataset.id=p.id;
+    el.style.left=(pos.x/10)+'%';
+    el.style.top=(pos.y/10)+'%';
+    el.style.transform=pl[0];
+    el.style.flexDirection=pl[1];
+
+    const pc=p.pipeline==='student'?'#008DB9':'#D4740E';
+    el.innerHTML=`<span class="pn" style="background:${pc}">${p.pn}</span><span class="dot ${p.type}"></span><span>${p.short}</span>`;
+    el.addEventListener('click',()=>openPanel(p));
+    circle.appendChild(el);
+  });
+}
+
+function openPanel(p){
+  activeId=p.id;
+  document.querySelectorAll('.node').forEach(n=>n.classList.toggle('active',n.dataset.id===p.id));
+  connG.querySelectorAll('line').forEach(l=>{
+    if(l.dataset.id===p.id){
+      l.setAttribute('stroke',l.dataset.type==='free'?'rgba(14,166,114,.45)':'rgba(212,116,14,.45)');
+      l.setAttribute('stroke-width','2.5');l.setAttribute('stroke-dasharray','none');l.style.opacity='1';
+    }else{l.style.opacity='.12'}
+  });
+  pTitle.textContent=p.title;
+  const tl=p.type==='center'?'Hub':p.type==='free'?'Free Program':'Paid Program';
+  pType.className='panel-type '+p.type;
+  pType.innerHTML=`<span class="type-dot"></span>${tl}`;
+
+  let h=`<div class="stage-badge">${p.stage} <span class="arrow">\u2192</span> ${p.stageLabel}</div>`;
+  if(view==='story'){
+    h+=s('What It Is',p.story.what);
+    h+=`<div class="panel-section"><h4>The Journey</h4><div class="narrative">${p.story.narrative}</div></div>`;
+  }else{
+    h+=s('What It Is',p.strategy.what);
+    h+=s('Lifecycle',p.strategy.lifecycle);
+    h+=s('How It Connects',p.strategy.connects);
+    if(p.strategy.transitions?.length){
+      h+=`<div class="panel-section"><h4>Transition Engineering</h4>`;
+      p.strategy.transitions.forEach(t=>{
+        const tgt=P.find(x=>x.id===t.to);
+        h+=`<div class="transition-card"><h5>${tgt?tgt.title:t.to}</h5><p class="question">\u201c${t.question}\u201d</p><p class="action">${t.action}</p></div>`;
+      });
+      h+=`</div>`;
+    }
+  }
+  if(p.impact)h+=`<div class="panel-section"><h4>Key Metrics</h4><div class="tag-row">${p.impact.map(t=>`<span class="tag">${t}</span>`).join('')}</div></div>`;
+  pBody.innerHTML=h;panel.classList.add('open');
+}
+function s(t,c){return`<div class="panel-section"><h4>${t}</h4><p>${c}</p></div>`}
+
+function closePanel(){
+  panel.classList.remove('open');activeId=null;
+  document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));
+  connG.querySelectorAll('line').forEach(l=>{
+    const p=P.find(x=>x.id===l.dataset.id);
+    if(p){l.setAttribute('stroke',p.type==='free'?'rgba(14,166,114,.12)':'rgba(212,116,14,.12)');l.setAttribute('stroke-width','1');l.setAttribute('stroke-dasharray','2,8');l.style.opacity='1'}
+  });
+}
+
+document.querySelectorAll('.view-btn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.view-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');view=b.dataset.view;
+  document.body.className=view==='strategy'?'strategy':'';
+  if(activeId){const p=P.find(x=>x.id===activeId);if(p)openPanel(p)}
+}));
+$('close-panel').addEventListener('click',closePanel);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel()});
+$('hub').addEventListener('click',()=>openPanel(P[0]));
+draw();
+</script>
+</body>
+</html>
